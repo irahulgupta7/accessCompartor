@@ -1,0 +1,656 @@
+<template>
+    <lightning-card title="User Permission Comparison" icon-name="utility:shield">
+
+        <!-- ================================================================ -->
+        <!-- INPUT SECTION — typeahead user search                            -->
+        <!-- ================================================================ -->
+        <div class="slds-p-around_medium">
+            <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_small">
+                Search 2–5 users by name, email, or username to compare their
+                Permission Sets, Permission Set Groups, Queues, and Public Groups.
+            </p>
+
+            <template for:each={userInputs} for:item="input">
+                <div key={input.key} class="slds-m-bottom_small">
+                    <div class="slds-grid slds-gutters slds-grid_vertical-align-end">
+
+                        <!-- Search input + selected chip -->
+                        <div class="slds-col">
+                            <label class="slds-form-element__label">{input.label}</label>
+
+                            <!-- Resolved state: show selected user chip -->
+                            <template lwc:if={input.selectedUser}>
+                                <div class="selected-user-chip slds-grid slds-grid_vertical-align-center slds-p-around_x-small">
+                                    <lightning-icon icon-name="standard:user" size="x-small" class="slds-m-right_x-small"></lightning-icon>
+                                    <div class="slds-col">
+                                        <p class="slds-text-body_small chip-name">{input.selectedUser.name}</p>
+                                        <p class="chip-sub slds-text-color_weak">{input.selectedUser.username}</p>
+                                    </div>
+                                    <lightning-button-icon
+                                        icon-name="utility:close"
+                                        variant="bare"
+                                        size="small"
+                                        alternative-text="Clear selection"
+                                        title="Clear selection"
+                                        data-index={input.index}
+                                        onclick={handleClearSelection}
+                                        class="slds-m-left_x-small chip-clear">
+                                    </lightning-button-icon>
+                                </div>
+                            </template>
+
+                            <!-- Search state: show text input + dropdown -->
+                            <template lwc:else>
+                                <div class="typeahead-wrapper">
+                                    <!--
+                                        Native <input> is required here — not lightning-input.
+                                        lightning-input only fires onchange on blur/enter,
+                                        not oninput on every keystroke. A native input fires
+                                        oninput on every character typed, which is what the
+                                        debounced search needs to trigger correctly.
+                                    -->
+                                    <div class="slds-form-element">
+                                        <div class="slds-form-element__control">
+                                            <input
+                                                type="text"
+                                                class="slds-input typeahead-native-input"
+                                                value={input.searchTerm}
+                                                placeholder="Type name, email, or username…"
+                                                data-index={input.index}
+                                                oninput={handleSearchInput}
+                                                autocomplete="off"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <!-- Searching spinner -->
+                                    <template lwc:if={input.isSearching}>
+                                        <div class="typeahead-spinner">
+                                            <lightning-spinner size="x-small" alternative-text="Searching"></lightning-spinner>
+                                        </div>
+                                    </template>
+
+                                    <!-- Results dropdown -->
+                                    <template lwc:if={input.dropdownOpen}>
+                                        <div class="typeahead-dropdown" role="listbox">
+                                            <template for:each={input.searchResults} for:item="result">
+                                                <div key={result.id}
+                                                     class="typeahead-option slds-media slds-media_center slds-p-around_x-small"
+                                                     role="option"
+                                                     data-index={input.index}
+                                                     data-userid={result.id}
+                                                     data-username={result.name}
+                                                     data-useremail={result.email}
+                                                     data-userusername={result.username}
+                                                     onclick={handleSelectUser}>
+                                                    <div class="slds-media__figure">
+                                                        <lightning-icon icon-name="standard:user" size="x-small"></lightning-icon>
+                                                    </div>
+                                                    <div class="slds-media__body">
+                                                        <p class="option-label">{result.label}</p>
+                                                        <p class="option-sublabel slds-text-color_weak">{result.sublabel}</p>
+                                                    </div>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+                        </div>
+
+                        <!-- Remove row button -->
+                        <template lwc:if={canRemoveUser}>
+                            <div class="slds-col slds-shrink slds-p-bottom_xx-small">
+                                <lightning-button-icon
+                                    icon-name="utility:delete"
+                                    variant="bare"
+                                    alternative-text="Remove this row"
+                                    title="Remove this row"
+                                    data-index={input.index}
+                                    onclick={removeUser}
+                                ></lightning-button-icon>
+                            </div>
+                        </template>
+
+                    </div>
+                </div>
+            </template>
+
+            <!-- Add user button -->
+            <div class="slds-m-top_small slds-m-bottom_medium">
+                <template lwc:if={canAddUser}>
+                    <lightning-button
+                        label={addButtonLabel}
+                        variant="neutral"
+                        icon-name="utility:add"
+                        onclick={addUser}
+                    ></lightning-button>
+                </template>
+                <template lwc:else>
+                    <p class="slds-text-body_small slds-text-color_weak">Maximum of 5 users reached.</p>
+                </template>
+            </div>
+
+            <!-- Compare / Clear -->
+            <div class="slds-grid slds-gutters">
+                <div class="slds-col">
+                    <lightning-button label="Compare Users" variant="brand" icon-name="utility:search"
+                        onclick={handleCompare} disabled={isLoading}></lightning-button>
+                    <lightning-button label="Clear" variant="neutral" icon-name="utility:clear"
+                        onclick={handleClear} class="slds-m-left_x-small" disabled={isLoading}></lightning-button>
+                </div>
+            </div>
+
+            <template lwc:if={errorMessage}>
+                <div class="slds-notify slds-notify_alert slds-theme_error slds-m-top_small" role="alert">
+                    <lightning-icon icon-name="utility:error" size="x-small" class="slds-m-right_x-small"></lightning-icon>
+                    {errorMessage}
+                </div>
+            </template>
+        </div>
+
+        <!-- ================================================================ -->
+        <!-- LOADING                                                           -->
+        <!-- ================================================================ -->
+        <template lwc:if={isLoading}>
+            <div class="slds-p-around_large slds-align_absolute-center">
+                <lightning-spinner alternative-text="Loading" size="medium"></lightning-spinner>
+            </div>
+        </template>
+
+        <!-- ================================================================ -->
+        <!-- RESULTS GRID                                                      -->
+        <!-- ================================================================ -->
+        <template lwc:if={hasResults}>
+
+            <div class="slds-p-horizontal_medium slds-m-bottom_small">
+                <div class="instruction-banner slds-p-around_x-small">
+                    <lightning-icon icon-name="utility:info" size="x-small" class="slds-m-right_x-small"></lightning-icon>
+                    <template lwc:if={hasReferenceUser}>
+                        <span>
+                            <strong>{referenceUserName}</strong> is the reference user.
+                            Use <strong>Copy All →</strong> on section headers or <strong>Copy to →</strong> on items.
+                            Use <strong>Remove</strong> on any item in any column to revoke access.
+                        </span>
+                    </template>
+                    <template lwc:else>
+                        <span>
+                            Click <strong>Set as Reference</strong> to enable copy actions.
+                            <strong>Remove</strong> is available on all items regardless of reference selection.
+                        </span>
+                    </template>
+                </div>
+            </div>
+
+            <div class="slds-grid slds-gutters comparison-grid slds-p-horizontal_medium slds-p-bottom_medium">
+                <template for:each={comparisonData} for:item="col">
+                    <div key={col.user.id} class={col.columnClass}>
+
+                        <!-- Column Header -->
+                        <div class={col.headerClass}>
+                            <div class="slds-media slds-media_center slds-m-bottom_x-small">
+                                <div class="slds-media__figure">
+                                    <lightning-icon icon-name="standard:user" size="small"></lightning-icon>
+                                </div>
+                                <div class="slds-media__body">
+                                    <p class="slds-text-heading_small slds-truncate" title={col.user.name}>{col.user.name}</p>
+                                    <p class="slds-text-body_small slds-truncate" title={col.user.username}>{col.user.username}</p>
+                                    <lightning-badge label={col.user.profileName}></lightning-badge>
+                                </div>
+                            </div>
+                            <lightning-button
+                                label={col.referenceButtonLabel}
+                                variant={col.referenceButtonVariant}
+                                icon-name={col.referenceButtonIcon}
+                                data-userid={col.user.id}
+                                data-username={col.user.name}
+                                onclick={handleSetReference}
+                                class="slds-m-top_x-small reference-btn"
+                                size="small"
+                            ></lightning-button>
+                        </div>
+
+                        <!-- ── PERMISSION SETS ───────────────────────── -->
+                        <div class="section-block">
+                            <div class="section-header ps-header slds-p-around_x-small">
+                                <div class="slds-grid slds-grid_vertical-align-center slds-col">
+                                    <lightning-button-icon icon-name={col.psCollapseIcon} variant="bare" size="small"
+                                        alternative-text="Toggle" data-userid={col.user.id} data-section="ps"
+                                        onclick={handleToggleSection} class="slds-m-right_xx-small collapse-toggle">
+                                    </lightning-button-icon>
+                                    <lightning-icon icon-name="utility:key" size="x-small" class="slds-m-right_xx-small"></lightning-icon>
+                                    <span class="slds-text-title_caps">Permission Sets ({col.psCount})</span>
+                                </div>
+                                <template lwc:if={col.showPsCopyAll}>
+                                    <lightning-button label="Copy All →" variant="brand-outline" size="small"
+                                        data-userid={col.user.id} data-section="ps"
+                                        onclick={handleOpenCopyAllModal} class="copy-all-btn">
+                                    </lightning-button>
+                                </template>
+                            </div>
+                            <template lwc:if={col.psExpanded}>
+                                <template lwc:if={col.hasPermissionSets}>
+                                    <ul class="slds-list_dotted section-list">
+                                        <template for:each={col.permissionSets} for:item="ps">
+                                            <li key={ps.id} class="slds-item list-item" title={ps.description}>
+                                                <div class="slds-grid slds-grid_vertical-align-center">
+                                                    <div class="slds-col">
+                                                        <span class="item-label">{ps.label}</span>
+                                                        <span class="item-sub slds-text-color_weak"> ({ps.name})</span>
+                                                    </div>
+                                                    <!-- Copy to → only in reference column -->
+                                                    <template lwc:if={col.isReference}>
+                                                        <div class="slds-col slds-shrink">
+                                                            <lightning-button label="Copy to →" variant="base" size="small"
+                                                                disabled={ps.allOthersHaveIt} title={ps.copyButtonTooltip}
+                                                                data-item-id={ps.id} data-item-label={ps.label}
+                                                                data-item-type="PermissionSet" data-user-id={col.user.id}
+                                                                onclick={handleOpenCopyModal} class="copy-btn">
+                                                            </lightning-button>
+                                                        </div>
+                                                    </template>
+                                                    <!-- Remove — every column, only for custom PS -->
+                                                    <template lwc:if={ps.isCustom}>
+                                                        <div class="slds-col slds-shrink">
+                                                            <lightning-button label="Remove" variant="destructive-text"
+                                                                size="small"
+                                                                data-item-id={ps.id} data-item-label={ps.label}
+                                                                data-item-type="PermissionSet" data-user-id={col.user.id}
+                                                                data-user-name={col.user.name}
+                                                                onclick={handleOpenRemoveModal} class="remove-btn">
+                                                            </lightning-button>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                            </li>
+                                        </template>
+                                    </ul>
+                                </template>
+                                <template lwc:else>
+                                    <p class="slds-text-body_small slds-text-color_weak slds-p-around_x-small empty-msg">None assigned</p>
+                                </template>
+                            </template>
+                        </div>
+
+                        <!-- ── PERMISSION SET GROUPS ─────────────────── -->
+                        <div class="section-block slds-m-top_xx-small">
+                            <div class="section-header psg-header slds-p-around_x-small">
+                                <div class="slds-grid slds-grid_vertical-align-center slds-col">
+                                    <lightning-button-icon icon-name={col.psgCollapseIcon} variant="bare" size="small"
+                                        alternative-text="Toggle" data-userid={col.user.id} data-section="psg"
+                                        onclick={handleToggleSection} class="slds-m-right_xx-small collapse-toggle">
+                                    </lightning-button-icon>
+                                    <lightning-icon icon-name="utility:bundle_policy" size="x-small" class="slds-m-right_xx-small"></lightning-icon>
+                                    <span class="slds-text-title_caps">Perm Set Groups ({col.psgCount})</span>
+                                </div>
+                                <template lwc:if={col.showPsgCopyAll}>
+                                    <lightning-button label="Copy All →" variant="brand-outline" size="small"
+                                        data-userid={col.user.id} data-section="psg"
+                                        onclick={handleOpenCopyAllModal} class="copy-all-btn">
+                                    </lightning-button>
+                                </template>
+                            </div>
+                            <template lwc:if={col.psgExpanded}>
+                                <template lwc:if={col.hasPermissionSetGroups}>
+                                    <ul class="slds-list_dotted section-list">
+                                        <template for:each={col.permissionSetGroups} for:item="psg">
+                                            <li key={psg.id} class="slds-item list-item" title={psg.description}>
+                                                <div class="slds-grid slds-grid_vertical-align-center">
+                                                    <div class="slds-col">
+                                                        <span class="item-label">{psg.masterLabel}</span>
+                                                        <span class="item-sub slds-text-color_weak"> ({psg.developerName})</span>
+                                                    </div>
+                                                    <template lwc:if={col.isReference}>
+                                                        <div class="slds-col slds-shrink">
+                                                            <lightning-button label="Copy to →" variant="base" size="small"
+                                                                disabled={psg.allOthersHaveIt} title={psg.copyButtonTooltip}
+                                                                data-item-id={psg.id} data-item-label={psg.masterLabel}
+                                                                data-item-type="PermissionSetGroup" data-user-id={col.user.id}
+                                                                onclick={handleOpenCopyModal} class="copy-btn">
+                                                            </lightning-button>
+                                                        </div>
+                                                    </template>
+                                                    <template lwc:if={psg.isCustom}>
+                                                        <div class="slds-col slds-shrink">
+                                                            <lightning-button label="Remove" variant="destructive-text"
+                                                                size="small"
+                                                                data-item-id={psg.id} data-item-label={psg.masterLabel}
+                                                                data-item-type="PermissionSetGroup" data-user-id={col.user.id}
+                                                                data-user-name={col.user.name}
+                                                                onclick={handleOpenRemoveModal} class="remove-btn">
+                                                            </lightning-button>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                            </li>
+                                        </template>
+                                    </ul>
+                                </template>
+                                <template lwc:else>
+                                    <p class="slds-text-body_small slds-text-color_weak slds-p-around_x-small empty-msg">None assigned</p>
+                                </template>
+                            </template>
+                        </div>
+
+                        <!-- ── QUEUES ─────────────────────────────────── -->
+                        <div class="section-block slds-m-top_xx-small">
+                            <div class="section-header queue-header slds-p-around_x-small">
+                                <div class="slds-grid slds-grid_vertical-align-center slds-col">
+                                    <lightning-button-icon icon-name={col.queueCollapseIcon} variant="bare" size="small"
+                                        alternative-text="Toggle" data-userid={col.user.id} data-section="queue"
+                                        onclick={handleToggleSection} class="slds-m-right_xx-small collapse-toggle">
+                                    </lightning-button-icon>
+                                    <lightning-icon icon-name="utility:queue" size="x-small" class="slds-m-right_xx-small"></lightning-icon>
+                                    <span class="slds-text-title_caps">Queues ({col.queueCount})</span>
+                                </div>
+                                <template lwc:if={col.showQueueCopyAll}>
+                                    <lightning-button label="Copy All →" variant="brand-outline" size="small"
+                                        data-userid={col.user.id} data-section="queue"
+                                        onclick={handleOpenCopyAllModal} class="copy-all-btn">
+                                    </lightning-button>
+                                </template>
+                            </div>
+                            <template lwc:if={col.queueExpanded}>
+                                <template lwc:if={col.hasQueues}>
+                                    <ul class="slds-list_dotted section-list">
+                                        <template for:each={col.queues} for:item="q">
+                                            <li key={q.id} class="slds-item list-item">
+                                                <div class="slds-grid slds-grid_vertical-align-center">
+                                                    <div class="slds-col">
+                                                        <span class="item-label">{q.name}</span>
+                                                        <template lwc:if={q.email}>
+                                                            <span class="item-sub slds-text-color_weak"> — {q.email}</span>
+                                                        </template>
+                                                    </div>
+                                                    <template lwc:if={col.isReference}>
+                                                        <div class="slds-col slds-shrink">
+                                                            <lightning-button label="Copy to →" variant="base" size="small"
+                                                                disabled={q.allOthersHaveIt} title={q.copyButtonTooltip}
+                                                                data-item-id={q.id} data-item-label={q.name}
+                                                                data-item-type="Queue" data-user-id={col.user.id}
+                                                                onclick={handleOpenCopyModal} class="copy-btn">
+                                                            </lightning-button>
+                                                        </div>
+                                                    </template>
+                                                    <!-- Queues are always removable — no managed package concept -->
+                                                    <div class="slds-col slds-shrink">
+                                                        <lightning-button label="Remove" variant="destructive-text"
+                                                            size="small"
+                                                            data-item-id={q.id} data-item-label={q.name}
+                                                            data-item-type="Queue" data-user-id={col.user.id}
+                                                            data-user-name={col.user.name}
+                                                            onclick={handleOpenRemoveModal} class="remove-btn">
+                                                        </lightning-button>
+                                                    </div>
+                                                </div>
+                                            </li>
+                                        </template>
+                                    </ul>
+                                </template>
+                                <template lwc:else>
+                                    <p class="slds-text-body_small slds-text-color_weak slds-p-around_x-small empty-msg">None assigned</p>
+                                </template>
+                            </template>
+                        </div>
+
+                        <!-- ── PUBLIC GROUPS ──────────────────────────── -->
+                        <div class="section-block slds-m-top_xx-small">
+                            <div class="section-header pg-header slds-p-around_x-small">
+                                <div class="slds-grid slds-grid_vertical-align-center slds-col">
+                                    <lightning-button-icon icon-name={col.pgCollapseIcon} variant="bare" size="small"
+                                        alternative-text="Toggle" data-userid={col.user.id} data-section="pg"
+                                        onclick={handleToggleSection} class="slds-m-right_xx-small collapse-toggle">
+                                    </lightning-button-icon>
+                                    <lightning-icon icon-name="utility:people" size="x-small" class="slds-m-right_xx-small"></lightning-icon>
+                                    <span class="slds-text-title_caps">Public Groups ({col.pgCount})</span>
+                                </div>
+                                <template lwc:if={col.showPgCopyAll}>
+                                    <lightning-button label="Copy All →" variant="brand-outline" size="small"
+                                        data-userid={col.user.id} data-section="pg"
+                                        onclick={handleOpenCopyAllModal} class="copy-all-btn">
+                                    </lightning-button>
+                                </template>
+                            </div>
+                            <template lwc:if={col.pgExpanded}>
+                                <template lwc:if={col.hasPublicGroups}>
+                                    <ul class="slds-list_dotted section-list">
+                                        <template for:each={col.publicGroups} for:item="pg">
+                                            <li key={pg.id} class="slds-item list-item">
+                                                <div class="slds-grid slds-grid_vertical-align-center">
+                                                    <div class="slds-col">
+                                                        <span class="item-label">{pg.name}</span>
+                                                        <span class="item-sub slds-text-color_weak"> ({pg.developerName})</span>
+                                                    </div>
+                                                    <template lwc:if={col.isReference}>
+                                                        <div class="slds-col slds-shrink">
+                                                            <lightning-button label="Copy to →" variant="base" size="small"
+                                                                disabled={pg.allOthersHaveIt} title={pg.copyButtonTooltip}
+                                                                data-item-id={pg.id} data-item-label={pg.name}
+                                                                data-item-type="PublicGroup" data-user-id={col.user.id}
+                                                                onclick={handleOpenCopyModal} class="copy-btn">
+                                                            </lightning-button>
+                                                        </div>
+                                                    </template>
+                                                    <div class="slds-col slds-shrink">
+                                                        <lightning-button label="Remove" variant="destructive-text"
+                                                            size="small"
+                                                            data-item-id={pg.id} data-item-label={pg.name}
+                                                            data-item-type="PublicGroup" data-user-id={col.user.id}
+                                                            data-user-name={col.user.name}
+                                                            onclick={handleOpenRemoveModal} class="remove-btn">
+                                                        </lightning-button>
+                                                    </div>
+                                                </div>
+                                            </li>
+                                        </template>
+                                    </ul>
+                                </template>
+                                <template lwc:else>
+                                    <p class="slds-text-body_small slds-text-color_weak slds-p-around_x-small empty-msg">None assigned</p>
+                                </template>
+                            </template>
+                        </div>
+
+                    </div>
+                </template>
+            </div>
+
+            <!-- Summary banner -->
+            <div class="slds-p-horizontal_medium slds-p-bottom_medium">
+                <div class="summary-banner slds-p-around_small">
+                    <p class="slds-text-heading_x-small slds-m-bottom_x-small">Shared Across All Compared Users</p>
+                    <div class="slds-grid slds-gutters slds-wrap">
+                        <div class="slds-col slds-size_1-of-2 slds-medium-size_1-of-4">
+                            <p class="stat-label">Permission Sets</p>
+                            <p class="stat-value slds-text-heading_medium">{summary.sharedPS}</p>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2 slds-medium-size_1-of-4">
+                            <p class="stat-label">Perm Set Groups</p>
+                            <p class="stat-value slds-text-heading_medium">{summary.sharedPSG}</p>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2 slds-medium-size_1-of-4">
+                            <p class="stat-label">Queues</p>
+                            <p class="stat-value slds-text-heading_medium">{summary.sharedQueues}</p>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2 slds-medium-size_1-of-4">
+                            <p class="stat-label">Public Groups</p>
+                            <p class="stat-value slds-text-heading_medium">{summary.sharedPG}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </template>
+    </lightning-card>
+
+    <!-- ================================================================== -->
+    <!-- COPY MODAL                                                           -->
+    <!-- ================================================================== -->
+    <template lwc:if={showCopyModal}>
+        <section role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="copy-modal-heading"
+                 class="slds-modal slds-fade-in-open">
+            <div class="slds-modal__container">
+                <header class="slds-modal__header">
+                    <button class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse"
+                            title="Close" onclick={handleCloseCopyModal}>
+                        <lightning-icon icon-name="utility:close" size="small"></lightning-icon>
+                        <span class="slds-assistive-text">Close</span>
+                    </button>
+                    <h2 id="copy-modal-heading" class="slds-modal__title">{modalTitle}</h2>
+                </header>
+                <div class="slds-modal__content slds-p-around_medium">
+                    <template lwc:if={showApplyButton}>
+                        <p class="slds-text-heading_x-small slds-m-bottom_small">Step 1 — Select target users</p>
+                        <div class="modal-step-block slds-m-bottom_medium slds-p-around_small">
+                            <template for:each={modalTargetUsers} for:item="target">
+                                <div key={target.userId} class="slds-grid slds-grid_vertical-align-center slds-m-bottom_x-small modal-target-row">
+                                    <div class="slds-col">
+                                        <lightning-input type="checkbox" label={target.userName}
+                                            checked={target.checked} disabled={target.allAlreadyAssigned}
+                                            data-userid={target.userId}
+                                            onchange={handleModalUserCheckboxChange}>
+                                        </lightning-input>
+                                    </div>
+                                    <template lwc:if={target.allAlreadyAssigned}>
+                                        <div class="slds-col slds-shrink">
+                                            <lightning-badge label="All items already assigned" class="badge-already-assigned"></lightning-badge>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+                        </div>
+                        <p class="slds-text-heading_x-small slds-m-bottom_small">Step 2 — Select items to copy</p>
+                        <div class="modal-step-block slds-p-around_small">
+                            <template for:each={modalSections} for:item="section">
+                                <div key={section.type} class="slds-m-bottom_small">
+                                    <div class="modal-section-header slds-p-around_xx-small slds-grid slds-grid_vertical-align-center"
+                                         data-section-type={section.type} onclick={handleModalSectionToggle}>
+                                        <lightning-icon icon-name={section.collapseIcon} size="x-small" class="slds-m-right_xx-small"></lightning-icon>
+                                        <span class="slds-text-title_caps modal-section-title">{section.label}</span>
+                                        <span class="slds-text-body_small slds-text-color_weak slds-m-left_x-small">
+                                            ({section.selectedCount}/{section.totalCount} selected)
+                                        </span>
+                                    </div>
+                                    <template lwc:if={section.expanded}>
+                                        <div class="modal-section-items slds-p-left_medium slds-p-top_xx-small">
+                                            <template for:each={section.items} for:item="item">
+                                                <div key={item.id} class="slds-m-bottom_xx-small">
+                                                    <lightning-input type="checkbox" label={item.label}
+                                                        checked={item.checked}
+                                                        data-item-id={item.id} data-section-type={section.type}
+                                                        onchange={handleModalItemCheckboxChange}>
+                                                    </lightning-input>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+                    <template lwc:if={modalCopyResult}>
+                        <div class={modalCopyResultClass}>
+                            <p class="slds-text-heading_x-small slds-m-bottom_x-small">Result</p>
+                            <p class="slds-m-bottom_small">{modalCopyResult.message}</p>
+                            <template for:each={modalCopyResult.outcomes} for:item="outcome">
+                                <div key={outcome.userId} class="slds-grid slds-grid_vertical-align-center slds-m-top_xx-small">
+                                    <lightning-icon icon-name={outcome.iconName} size="x-small" class="slds-m-right_xx-small"></lightning-icon>
+                                    <span><strong>{outcome.userName}</strong> — {outcome.detail}</span>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+                    <template lwc:if={copyModalErrorMessage}>
+                        <div class="slds-notify slds-notify_alert slds-theme_error slds-m-top_small" role="alert">
+                            {copyModalErrorMessage}
+                        </div>
+                    </template>
+                </div>
+                <footer class="slds-modal__footer">
+                    <lightning-button label="Close" variant="neutral" onclick={handleCloseCopyModal}></lightning-button>
+                    <template lwc:if={showApplyButton}>
+                        <lightning-button label="Apply" variant="brand" onclick={handleApplyCopy}
+                            disabled={isCopying} class="slds-m-left_x-small"></lightning-button>
+                    </template>
+                </footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open"></div>
+    </template>
+
+    <!-- ================================================================== -->
+    <!-- REMOVE CONFIRMATION MODAL                                           -->
+    <!-- ================================================================== -->
+    <template lwc:if={showRemoveModal}>
+        <section role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="remove-modal-heading"
+                 class="slds-modal slds-fade-in-open">
+            <div class="slds-modal__container">
+                <header class="slds-modal__header remove-modal-header">
+                    <button class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse"
+                            title="Close" onclick={handleCloseRemoveModal}>
+                        <lightning-icon icon-name="utility:close" size="small"></lightning-icon>
+                        <span class="slds-assistive-text">Close</span>
+                    </button>
+                    <lightning-icon icon-name="utility:warning" size="small" class="slds-m-right_x-small remove-warning-icon"></lightning-icon>
+                    <h2 id="remove-modal-heading" class="slds-modal__title">Remove Access</h2>
+                </header>
+                <div class="slds-modal__content slds-p-around_medium">
+
+                    <!-- Confirmation view — shown before Confirm is clicked -->
+                    <template lwc:if={showRemoveConfirmView}>
+                        <div class="remove-confirm-block slds-p-around_medium slds-m-bottom_medium">
+                            <p class="slds-text-body_regular slds-m-bottom_small">
+                                You are about to remove the following access:
+                            </p>
+                            <div class="slds-grid slds-gutters slds-wrap slds-m-bottom_x-small">
+                                <div class="slds-col slds-size_1-of-3">
+                                    <p class="remove-detail-label">Item</p>
+                                    <p class="remove-detail-value">{removeContext.itemLabel}</p>
+                                </div>
+                                <div class="slds-col slds-size_1-of-3">
+                                    <p class="remove-detail-label">Type</p>
+                                    <p class="remove-detail-value">{removeContext.itemType}</p>
+                                </div>
+                                <div class="slds-col slds-size_1-of-3">
+                                    <p class="remove-detail-label">From User</p>
+                                    <p class="remove-detail-value">{removeContext.userName}</p>
+                                </div>
+                            </div>
+                            <div class="remove-warning-note slds-p-around_x-small">
+                                <lightning-icon icon-name="utility:info" size="x-small" class="slds-m-right_xx-small"></lightning-icon>
+                                This action is recorded in Salesforce Setup Audit Trail.
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- Result view — shown after Confirm fires -->
+                    <template lwc:if={removeResult}>
+                        <div class={removeResultClass}>
+                            <p class="slds-text-heading_x-small slds-m-bottom_x-small">Result</p>
+                            <p>{removeResult.message}</p>
+                        </div>
+                    </template>
+
+                    <!-- Error -->
+                    <template lwc:if={removeModalErrorMessage}>
+                        <div class="slds-notify slds-notify_alert slds-theme_error slds-m-top_small" role="alert">
+                            {removeModalErrorMessage}
+                        </div>
+                    </template>
+
+                </div>
+                <footer class="slds-modal__footer">
+                    <lightning-button label="Cancel" variant="neutral" onclick={handleCloseRemoveModal}></lightning-button>
+                    <template lwc:if={showRemoveConfirmView}>
+                        <lightning-button label="Yes, Remove" variant="destructive"
+                            onclick={handleConfirmRemove} disabled={isRemoving}
+                            class="slds-m-left_x-small">
+                        </lightning-button>
+                    </template>
+                </footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open"></div>
+    </template>
+
+</template>

@@ -1,0 +1,310 @@
+/* Native input inside SLDS form-element — matches lightning-input appearance */
+.typeahead-native-input {
+    width: 100%;
+    height: 2rem;
+    padding: 0 1rem;
+    border: 1px solid #dddbda;
+    border-radius: 0.25rem;
+    font-size: 0.8125rem;
+    color: #080707;
+    background: #ffffff;
+    transition: border 0.1s linear, background 0.1s linear;
+    box-sizing: border-box;
+}
+
+.typeahead-native-input:focus {
+    outline: none;
+    border-color: #1b96ff;
+    box-shadow: 0 0 3px #0070d2;
+    background: #ffffff;
+}
+
+.typeahead-native-input::placeholder {
+    color: #9e9e9e;
+    font-style: italic;
+}
+
+/* ── Typeahead — wrapper positions dropdown relative to input ─────────── */
+.typeahead-wrapper {
+    position: relative;
+}
+
+/* Spinner overlay inside the search box */
+.typeahead-spinner {
+    position: absolute;
+    right: 0.5rem;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+/* ── Typeahead — dropdown ─────────────────────────────────────────────── */
+.typeahead-dropdown {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 9000;
+    background: #ffffff;
+    border: 1px solid #dddbda;
+    border-radius: 0 0 0.4rem 0.4rem;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    max-height: 280px;
+    overflow-y: auto;
+}
+
+.typeahead-option {
+    cursor: pointer;
+    border-bottom: 1px solid #f4f4f4;
+    transition: background 0.1s ease;
+}
+
+.typeahead-option:last-child {
+    border-bottom: none;
+}
+
+.typeahead-option:hover {
+    background: #f0f7ff;
+}
+
+.option-label {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: #16325c;
+}
+
+.option-sublabel {
+    font-size: 0.75rem;
+}
+
+/* ── Selected user chip ───────────────────────────────────────────────── */
+.selected-user-chip {
+    background: #e8f4fd;
+    border: 1px solid #c9dff5;
+    border-radius: 0.4rem;
+    min-height: 2.5rem;
+}
+
+.chip-name {
+    font-weight: 500;
+    color: #16325c;
+    font-size: 0.8125rem;
+}
+
+.chip-sub {
+    font-size: 0.75rem;
+}
+
+.chip-clear {
+    flex-shrink: 0;
+}
+
+/* ── Comparison Grid ──────────────────────────────────────────────────── */
+.comparison-grid { overflow-x: auto; }
+
+.comparison-column {
+    min-width: 280px;
+    border: 1px solid #dddbda;
+    border-radius: 0.5rem;
+    background: #ffffff;
+    overflow: hidden;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.comparison-column_reference {
+    border: 2px solid #f4bc25;
+    box-shadow: 0 0 0 3px rgba(244, 188, 37, 0.2);
+}
+
+/* ── User Headers ─────────────────────────────────────────────────────── */
+.user-header {
+    background: linear-gradient(135deg, #0070d2 0%, #005fb2 100%);
+    color: #ffffff;
+}
+
+.user-header_reference {
+    background: linear-gradient(135deg, #c59617 0%, #f4bc25 100%);
+    color: #1a1a1a;
+}
+
+.user-header .slds-text-heading_small,
+.user-header .slds-text-body_small { color: #ffffff !important; }
+
+.user-header_reference .slds-text-heading_small,
+.user-header_reference .slds-text-body_small { color: #1a1a1a !important; }
+
+.reference-btn { width: 100%; }
+
+/* ── Section Blocks ───────────────────────────────────────────────────── */
+.section-block { border-top: 1px solid #e0e0e0; }
+
+.section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.ps-header    { background: #e8f4fd; color: #0070d2; }
+.psg-header   { background: #f3eaff; color: #7b5ea7; }
+.queue-header { background: #e5f8f6; color: #0b827c; }
+.pg-header    { background: #fff3e0; color: #e07b00; }
+
+.collapse-toggle { opacity: 0.8; }
+
+/* ── Copy All button ──────────────────────────────────────────────────── */
+.copy-all-btn {
+    white-space: nowrap;
+    font-size: 0.7rem;
+    flex-shrink: 0;
+}
+
+/* ── List Items ───────────────────────────────────────────────────────── */
+.section-list {
+    list-style: none;
+    margin: 0;
+    padding: 0.25rem 0.75rem;
+}
+
+.list-item {
+    padding: 0.35rem 0.25rem;
+    border-bottom: 1px solid #f4f4f4;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    word-break: break-word;
+}
+
+.list-item:last-child { border-bottom: none; }
+
+.item-label { font-weight: 500; color: #16325c; }
+.item-sub   { font-size: 0.75rem; }
+.empty-msg  { font-size: 0.75rem; font-style: italic; }
+
+/* ── Copy to → button ─────────────────────────────────────────────────── */
+.copy-btn { white-space: nowrap; font-size: 0.75rem; }
+
+/* ── Remove button — red destructive text style ───────────────────────── */
+.remove-btn {
+    white-space: nowrap;
+    font-size: 0.75rem;
+    --sds-c-button-text-color: #ba0517;
+}
+
+/* ── Instruction Banner ───────────────────────────────────────────────── */
+.instruction-banner {
+    background: #f0f7ff;
+    border: 1px solid #c9dff5;
+    border-radius: 0.4rem;
+    font-size: 0.8125rem;
+    display: flex;
+    align-items: center;
+}
+
+/* ── Summary Banner ───────────────────────────────────────────────────── */
+.summary-banner {
+    background: #f8f8f8;
+    border: 1px solid #dddbda;
+    border-radius: 0.5rem;
+}
+
+.stat-label { font-size: 0.75rem; color: #706e6b; margin-bottom: 0.125rem; }
+.stat-value { color: #0070d2; font-weight: 700; }
+
+/* ── Copy modal — step blocks ─────────────────────────────────────────── */
+.modal-step-block {
+    background: #f8f8f8;
+    border: 1px solid #dddbda;
+    border-radius: 0.4rem;
+}
+
+.modal-target-row {
+    padding: 0.2rem 0;
+    border-bottom: 1px solid #f4f4f4;
+}
+.modal-target-row:last-child { border-bottom: none; }
+
+.badge-already-assigned { font-size: 0.7rem; }
+
+.modal-section-header {
+    background: #f0f0f0;
+    border-radius: 0.25rem;
+    cursor: pointer;
+    user-select: none;
+}
+.modal-section-header:hover { background: #e8e8e8; }
+
+.modal-section-title {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #16325c;
+}
+
+.modal-section-items {
+    border-left: 2px solid #dddbda;
+    margin-left: 0.5rem;
+}
+
+/* ── Remove modal — header warning style ──────────────────────────────── */
+.remove-modal-header {
+    background: #fef0f0 !important;
+    border-bottom: 2px solid #c23934 !important;
+}
+
+.remove-warning-icon {
+    --sds-c-icon-color-foreground-default: #c23934;
+}
+
+/* ── Remove modal — confirmation block ───────────────────────────────── */
+.remove-confirm-block {
+    background: #fff8f8;
+    border: 1px solid #f5c0be;
+    border-radius: 0.4rem;
+}
+
+.remove-detail-label {
+    font-size: 0.7rem;
+    color: #706e6b;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 0.125rem;
+}
+
+.remove-detail-value {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #16325c;
+    word-break: break-word;
+}
+
+/* Audit trail note inside remove modal */
+.remove-warning-note {
+    background: #fff3e0;
+    border: 1px solid #f4bc25;
+    border-radius: 0.25rem;
+    font-size: 0.75rem;
+    color: #5c4a00;
+    display: flex;
+    align-items: center;
+    margin-top: 0.75rem;
+}
+
+/* ── Shared result blocks (copy + remove) ─────────────────────────────── */
+.modal-result {
+    border-radius: 0.4rem;
+    font-size: 0.8125rem;
+}
+
+.modal-result_success {
+    background: #ecf9ec;
+    border: 1px solid #2e844a;
+    color: #1a4f2a;
+}
+
+.modal-result_error {
+    background: #fef0f0;
+    border: 1px solid #c23934;
+    color: #7b0000;
+}
